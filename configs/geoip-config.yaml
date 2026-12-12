@@ -28,11 +28,36 @@ proxy-providers:
       lazy: true
       timeout: 5000
 
+  # ── Опционально: второй egress для Google (см. docs/architecture.md) ──
+  # Нужен, если Google пометил IP основного сервера как RU (Gemini «1060»).
+  # Скопируйте этот блок, положите ссылку в /etc/mihomo/scw-srv.yaml
+  # (пример имени файла; .gitignore: любые *-srv.yaml с реальными ключами не коммитить)
+  # и раскомментируйте группу SCW-GOOGLE + правила ниже.
+  # SCW:
+  #   type: file
+  #   path: /etc/mihomo/scw-srv.yaml
+  #   health-check:
+  #     enable: true
+  #     url: https://www.gstatic.com/generate_204
+  #     interval: 300
+  #     lazy: true
+  #     timeout: 5000
+
 proxy-groups:
   - name: SELECTOR
     type: select
     use:
       - SRV
+      # - SCW        # ручной fallback всего трафика на второй сервер при падении основного
+
+  # Google-трафик через отдельный egress (используйте только если IP основного
+  # сервера помечен Google как RU). Группа ОБЯЗАТЕЛЬНА: правила mihomo не видят
+  # прокси из proxy-providers напрямую — только через группу (грабля из
+  # docs/troubleshooting.md).
+  # - name: SCW-GOOGLE
+  #   type: select
+  #   use:
+  #     - SCW
 
 # Автообновляемые гео-базы (каждые 6 часов)
 # Файлы в rules/ подхватятся автоматически если уже существуют
@@ -52,6 +77,17 @@ rule-providers:
     url: "https://raw.githubusercontent.com/runetfreedom/russia-blocked-geoip/release/mrs/ru-blocked-community.mrs"
     interval: 21600
     path: ./rules/ru-blocked-community.mrs
+
+  # Все диапазоны Google (AS15169) — генерируется scripts/gen-google-cidr.sh
+  # из официального goog.json (минус GCP). Нужен для схемы с вторым egress:
+  # RKN-списки (ru-blocked) содержат отдельные гугл-IP и перехватывают их
+  # РАНЬШЕ общих правил — явный список Google обязан стоять выше.
+  # google-cidr:
+  #   type: file
+  #   behavior: ipcidr
+  #   format: yaml
+  #   path: /etc/mihomo/google-cidr.yaml
+  #   interval: 86400
 
 listeners:
   - name: mixed-in
@@ -77,6 +113,12 @@ rules:
   - IP-CIDR,91.108.0.0/16,SELECTOR,no-resolve
   - IP-CIDR,95.161.64.0/20,SELECTOR,no-resolve
   - IP-CIDR,185.76.151.0/24,SELECTOR,no-resolve
+
+  # ── Опционально: весь Google через второй egress (сразу после Telegram,
+  # ДО госсайтов и ru-blocked — иначе RKN-листы перехватят гугл-IP первыми).
+  # QUIC гугла режем и здесь: в TCP-туннеле = шторм ретрансмиссий.
+  # - AND,((NETWORK,udp),(DST-PORT,443),(RULE-SET,google-cidr)),REJECT
+  # - RULE-SET,google-cidr,SCW-GOOGLE
 
   # ═══════════════════════════════════════════════════
   # Госсайты РФ — ВСЕГДА DIRECT (до блок-листов!)

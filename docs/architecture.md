@@ -49,6 +49,28 @@ delegated) делается в mangle ДО контейнера — RU-траф�
 - Routing на VPS: `geosite:telegram` и Telegram DC → **direct** (не warp — сервис звонков игнорирует WARP-IP); `geosite:google-gemini` → direct; `geosite:category-ru` → direct
 - **Панель 3x-ui закрыть** (firewall / 127.0.0.1 + SSH-tunnel)
 
+### Второй egress для Google (опционально, актуально с 12.2026)
+Google ведёт собственную гео-базу по использованию подсетей: массово
+русифицированные хостинги (OVH, WARP) он помечает RU — и подписанный
+Gemini на них блокируется («1060»), хотя реестровые базы показывают FR.
+IP основного VPS не «виноват» — лечится только отдельным egress'ом:
+
+- **Второй VPS** у провайдера с чистой меткой (проверять ПЕРЕД настройкой:
+  `scripts/check-google-egress.sh` — проба `loc=` в ответе Google;
+  RU → сервер не подходит, берите другой город/провайдера)
+- **Схема в mihomo**: провайдер SCW → группа `SCW-GOOGLE` (только из него)
+  → правила `RULE-SET,google-cidr` (все 17 диапазонов AS15169) СРАЗУ после
+  Telegram-CIDR и ДО госсайтов/ru-blocked (иначе RKN-списки перехватят
+  гугл-IP первыми — грабля в troubleshooting). QUIC гугла режется там же.
+- Шаблон — `configs/geoip-config.yaml` (закомментированные блоки SCW),
+  список диапазонов — `configs/rules/google-cidr.yaml`
+  (генератор из официального goog.json — `scripts/gen-google-cidr.sh`,
+  прогонять раз в 1-3 месяца)
+- Диагностика и мониторинг чистоты — `scripts/check-google-egress.sh`
+  (двухточечный: VPS + полный путь + скан утечек в mihomo)
+- Остальной зарубежный трафик остаётся на основном VPS; в SELECTOR можно
+  добавить второй сервер как ручной fallback
+
 ## Поток трафика
 
 ```

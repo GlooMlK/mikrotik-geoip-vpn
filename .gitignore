@@ -16,3 +16,6 @@ Thumbs.db
 # Кэш
 __pycache__/
 *.pyc
+
+# Второй egress-сервер (реальная ссылка) — как и my-srv.yaml
+scw-srv.yaml
