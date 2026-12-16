@@ -27,5 +27,11 @@ payload:
   - businessaicode.googleapis.com
   - cloudresourcemanager.googleapis.com
   - accounts-cctld.l.google.com
+  # Антигравити + auth-обвязка (из полного LT-DNS дампа 16.12)
+  - antigravity.google
+  - accountcapabilities-pa.googleapis.com
+  - oauthaccountmanager.googleapis.com
+  - securitydomain-pa.googleapis.com
+  - clientservices.googleapis.com
   # Gemini ВСТРОЕННЫЙ В CHROME: флаги AI-фич + запросы уходит сюда
   - optimizationguide-pa.googleapis.com
