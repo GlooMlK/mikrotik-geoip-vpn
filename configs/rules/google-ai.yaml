@@ -19,5 +19,13 @@ payload:
   - google.ai
   # Gemini Code Assist / бэкенд Antigravity
   - cloudcode-pa.googleapis.com
+  - daily-cloudcode-pa.googleapis.com
   - cloudcode-pa.clients6.google.com
   - serverlogging.googleapis.com
+  # Antigravity: проверка прав/плана (инцидент 16.12: вердикт «не твоя
+  # локация» приходил с этих хостов, уходивших через RU-помеченный OVH)
+  - businessaicode.googleapis.com
+  - cloudresourcemanager.googleapis.com
+  - accounts-cctld.l.google.com
+  # Gemini ВСТРОЕННЫЙ В CHROME: флаги AI-фич + запросы уходит сюда
+  - optimizationguide-pa.googleapis.com
