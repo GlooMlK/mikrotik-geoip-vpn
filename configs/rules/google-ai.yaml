@@ -1,0 +1,23 @@
+# Google AI-домены — единственное, что ходит через чистый egress (SCW).
+# ДИЕТА после инцидента 2026-12-16: прогон ВСЕГО Google (поиск+YouTube
+# на русском) через один IP отравил его за 4 дня — Google переметил
+# loc=CA → loc=RU, подписанный Gemini отвалился (1060).
+# Правило: чистый IP видит только AI-трафик (промпты/код, минимум
+# русского естественного языка), поиск/YouTube/CDN идут на основной OVH.
+payload:
+  # Gemini web + API (веб, приложения, ключи)
+  - gemini.google.com
+  - generativelanguage.googleapis.com
+  # Auth — держим в одном egress с Gemini: консистентный geo сессии
+  - accounts.google.com
+  - oauth2.googleapis.com
+  # AI Studio / Antigravity / NotebookLM / дев-ресурсы
+  - aistudio.google.com
+  - antigravity.google.com
+  - notebooklm.google.com
+  - ai.google.dev
+  - google.ai
+  # Gemini Code Assist / бэкенд Antigravity
+  - cloudcode-pa.googleapis.com
+  - cloudcode-pa.clients6.google.com
+  - serverlogging.googleapis.com

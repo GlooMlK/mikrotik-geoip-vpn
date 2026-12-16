@@ -16,6 +16,21 @@ dns:
     - 77.88.8.8        # Яндекс (RU, быстрый)
     - 1.1.1.1          # Cloudflare (резерв)
 
+# Сниффер — ОБЯЗАТЕЛЕН в RouterOS-схеме с dst-nat/redirect:
+# LAN-клиенты приходят в mihomo БЕЗ домена (host='') — DNS резолвит роутер.
+# Без сниффинга доменные правила (госсайты, GEOSITE, google-ai) НЕ матчатся,
+# весь трафик решается по IP. SNI читается пассивно из TLS ClientHello.
+# override-destination=false: маршрутизация на исходный IP, домен — только
+# для матчинга (минимум сюрпризов в VLESS-транзите).
+sniffer:
+  enable: true
+  sniff:
+    TLS:
+      ports: [443, 8443]
+    HTTP:
+      ports: [80, 8080-8880]
+  override-destination: false
+
 # Провайдер VLESS-сервера
 proxy-providers:
   SRV:
@@ -23,7 +38,9 @@ proxy-providers:
     path: /etc/mihomo/my-srv.yaml
     health-check:
       enable: true
-      url: https://www.gstatic.com/generate_204
+      # cp.cloudflare.com, НЕ gstatic.com: если гоняете Google через
+      # отдельные правила — gstatic-IP попадает под них и health-check врёт
+      url: https://cp.cloudflare.com/generate_204
       interval: 300
       lazy: true
       timeout: 5000
@@ -38,7 +55,7 @@ proxy-providers:
   #   path: /etc/mihomo/scw-srv.yaml
   #   health-check:
   #     enable: true
-  #     url: https://www.gstatic.com/generate_204
+  #     url: https://cp.cloudflare.com/generate_204
   #     interval: 300
   #     lazy: true
   #     timeout: 5000
@@ -89,6 +106,17 @@ rule-providers:
   #   path: /etc/mihomo/google-cidr.yaml
   #   interval: 86400
 
+  # AI-домены Google — единственное, что уходит на ВТОРОЙ (чистый) egress.
+  # ДИЕТА (постмортем 2026-12-16): прогон ВСЕГО Google через один IP
+  # отравил его за 4 дня — поиск/YouTube на русском → Google переметил
+  # loc=CA→RU. Чистый IP должен видеть только AI-трафик.
+  # google-ai:
+  #   type: file
+  #   behavior: domain
+  #   format: yaml
+  #   path: /etc/mihomo/google-ai.yaml
+  #   interval: 86400
+
 listeners:
   - name: mixed-in
     type: mixed
@@ -114,11 +142,13 @@ rules:
   - IP-CIDR,95.161.64.0/20,SELECTOR,no-resolve
   - IP-CIDR,185.76.151.0/24,SELECTOR,no-resolve
 
-  # ── Опционально: весь Google через второй egress (сразу после Telegram,
-  # ДО госсайтов и ru-blocked — иначе RKN-листы перехватят гугл-IP первыми).
-  # QUIC гугла режем и здесь: в TCP-туннеле = шторм ретрансмиссий.
+  # ── Опционально: Google AI через второй egress, остальной Google — на
+  # основной (сразу после Telegram, ДО госсайтов и ru-blocked — иначе RKN-листы
+  # перехватят гугл-IP первыми). ВАЖНО: домены матчатся только со sniffer!
+  # QUIC гугла режем целиком: в TCP-туннеле = шторм ретрансмиссий.
   # - AND,((NETWORK,udp),(DST-PORT,443),(RULE-SET,google-cidr)),REJECT
-  # - RULE-SET,google-cidr,SCW-GOOGLE
+  # - RULE-SET,google-ai,SCW-GOOGLE
+  # - RULE-SET,google-cidr,SELECTOR
 
   # ═══════════════════════════════════════════════════
   # Госсайты РФ — ВСЕГДА DIRECT (до блок-листов!)
