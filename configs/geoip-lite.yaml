@@ -26,13 +26,39 @@ proxy-providers:
       lazy: true
       timeout: 5000
 
+  # ── Опционально: второй egress для Google AI (см. geoip-config.yaml) ──
+  # SCW:
+  #   type: file
+  #   path: /etc/mihomo/scw-srv.yaml
+  #   health-check:
+  #     enable: true
+  #     url: https://cp.cloudflare.com/generate_204
+  #     interval: 600
+  #     lazy: true
+  #     timeout: 5000
+
 proxy-groups:
   - name: SELECTOR
     type: select
     use:
       - SRV
+      # - SCW
+
+  # Google AI через чистый egress (только вместе со сниффером!)
+  # - name: SCW-GOOGLE
+  #   type: select
+  #   use:
+  #     - SCW
 
 rule-providers:
+  # AI-домены Google для схемы со вторым egress (поведение: domain)
+  # google-ai:
+  #   type: file
+  #   behavior: domain
+  #   format: yaml
+  #   path: /etc/mihomo/google-ai.yaml
+  #   interval: 86400
+
   ru-blocked:
     type: http
     behavior: ipcidr
@@ -48,6 +74,16 @@ rule-providers:
     url: "https://raw.githubusercontent.com/runetfreedom/russia-blocked-geoip/release/mrs/ru-blocked-community.mrs"
     interval: 21600
     path: ./rules/ru-blocked-community.mrs
+
+# Сниффер — обязателен для доменных правил (google-ai) в dst-nat схеме
+# sniffer:
+#   enable: true
+#   sniff:
+#     TLS:
+#       ports: [443, 8443]
+#     HTTP:
+#       ports: [80, 8080-8880]
+#   override-destination: false
 
 listeners:
   - name: mixed-in
@@ -72,6 +108,9 @@ rules:
 
   # QUIC (UDP 443) в туннеле — REJECT (шторм ретрансмиссий жжёт CPU)
   - AND,((NETWORK,udp),(DST-PORT,443)),REJECT
+
+  # Опционально: Google AI через второй egress (до ru-blocked!)
+  # - RULE-SET,google-ai,SCW-GOOGLE
 
   # Заблокированные РКН ресурсы (у которых хостинг не в RU) — через VPN
   - RULE-SET,ru-blocked,SELECTOR
